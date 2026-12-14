@@ -1,0 +1,21 @@
+# Xcode & macOS
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+DerivedData/
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+build/
+.build/
+
+# Secrets / local proxy configs
+*.p12
+*.pfx
+*.pem
+*.key
+.env

@@ -1,0 +1,446 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+/* Begin PBXBuildFile section */
+		18596BC93D16D602A35AD969 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FA311C6AD515BC20EEADCC8 /* AppState.swift */; };
+		AC4B962A4F5713F02CB5EFFF /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5BA65B2EB8AE3475F3560ED /* ContentView.swift */; };
+		398744495791BEAF5C45CE40 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D8B496685EF731A61AA1E0 /* Theme.swift */; };
+		2F519D6B2AFE34A53BA46043 /* UnslothMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B357B6F31FE0AAF58AD577D7 /* UnslothMobileApp.swift */; };
+		04D11843DB999864B1E98DA8 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8449C5982284662783DDB813 /* APIClient.swift */; };
+		A39D984127859785D7CF0684 /* ConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE36B730EE6AF5CFD123D897 /* ConnectionManager.swift */; };
+		CF83E9E80F1E9A6FB7203733 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5967F90B36B74BE0946EADA8 /* KeychainStore.swift */; };
+		9204B4198BD2B6CA9F5A7E17 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C35A821F39CEFAC7B196A11 /* NotificationManager.swift */; };
+		3A26E37A4454C637A3DDC440 /* SSEClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7718CA7F25FB8328F500513F /* SSEClient.swift */; };
+		945EF39A3BD5013B39D57B31 /* ServerProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC9B5FDA16AFC4EE9F1F6F0C /* ServerProfile.swift */; };
+		A21D27C4E25E075944B4D4FE /* ChatSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ADCBC5CB91980EDA7CB17F5 /* ChatSettingsSheet.swift */; };
+		31BB7554FD0F2B645D74F249 /* ChatTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA69F72AFA5285D0B89F00F6 /* ChatTabView.swift */; };
+		B94BB4C25A83376BA11C5A99 /* ChatThreadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D6A28839BEC0B4F17B3161 /* ChatThreadView.swift */; };
+		000EE0C599C6DB51E27295BC /* ProjectsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D882DAFB8D761D07B81BA023 /* ProjectsView.swift */; };
+		DB5A4083CE39856F4E291F67 /* ModelLoadSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D438CD2EF8B56BF35B97D6E1 /* ModelLoadSheet.swift */; };
+		63CD270C3EED60A638417783 /* ModelsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6B8320E9DB3820A87766D77 /* ModelsTabView.swift */; };
+		904B6E13BEB045D329FB63B2 /* BiometricLockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 507B4F36EC1E35A5EC5A583B /* BiometricLockView.swift */; };
+		ADFBA1C26C91D9B4E9F8E8E1 /* ServerSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9D0743CF2EB040631B0F12E /* ServerSetupView.swift */; };
+		7A812E950C7E7525A498D0E6 /* AutomationToolsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E967476BC92E1B379BC6043C /* AutomationToolsView.swift */; };
+		EDFD8E6CF7739E8D20121B14 /* MonitorSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9898F2FC96E9180B81834E2 /* MonitorSettingsView.swift */; };
+		F412028C457DEF3CD29E6C9C /* ProxyDiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D69E58E489CE47FB8820F724 /* ProxyDiagnosticsView.swift */; };
+		A636C57BC549A0571CDCA905 /* AudioStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36BAAD4E76C2B782C822C0AB /* AudioStudioView.swift */; };
+		20C52165CCF668794716E7AB /* CharactersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D263E85BE5CB1FDD7501D351 /* CharactersView.swift */; };
+		969F1B18D7EDFD927125A05E /* ImageGenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76B9C219250F27C78B7C18FF /* ImageGenView.swift */; };
+		66E89E2E9769F576230962CB /* MediaStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF987BF14E141475E2C26E1 /* MediaStudioView.swift */; };
+		3FF661D3CCEB1D007A6044AE /* VideoGenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF3CF42584432DA1EC6EA49C /* VideoGenView.swift */; };
+		B8C4307DB69BFF9004C661E5 /* DatasetsRAGView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F4CA660D86B24CD7E4C83F2 /* DatasetsRAGView.swift */; };
+		5670AFC6770147FE1EE2DE36 /* ExportSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 080ED54430C607F5C69CF2F3 /* ExportSheetView.swift */; };
+		E124ED4B69777A7F9DDAD9C7 /* TrainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13D24FF67569BE1AD97C16FB /* TrainTabView.swift */; };
+		64B4181A2430884E6777C94C /* TrainingConfigView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F0EA31E9E4279FC498EBB7 /* TrainingConfigView.swift */; };
+		618EEE0AF2654F332E6FCCEC /* AuthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80DE2EEEBBDFE7DA182F1EA8 /* AuthModels.swift */; };
+		E903DEA422FD883907F9CDB6 /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07F174927F0818737B6A4179 /* ChatModels.swift */; };
+		06218BC2EE99523F745AF1D7 /* DatasetRAGModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0DA16C4A2EC9CA555B91535 /* DatasetRAGModels.swift */; };
+		F159F2B0B8EA60086CBCAF9E /* MediaModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4F66EB440A3027B385714C4 /* MediaModels.swift */; };
+		97E74B06E5030C01040AE880 /* ModelInventoryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 996CAC91F70C9F9F2FFF27BD /* ModelInventoryModels.swift */; };
+		1009885410390F7A15FD6E5B /* SystemSettingsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 951A4AA17C1B43FD744E4DC9 /* SystemSettingsModels.swift */; };
+		9E881AF6A6E05FFCCBBFB9A0 /* TrainingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F297482FB00F14B59F784E7F /* TrainingModels.swift */; };
+		1EA5219CC056C0B808A2E506 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FCB24FEA60EE0B8304C26869 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+/* Begin PBXFileReference section */
+		9D9BF45B1CBF69D023D7F0AD /* UnslothMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UnslothMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FCB24FEA60EE0B8304C26869 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B714AE17F5D767B2D922EC4C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		4FA311C6AD515BC20EEADCC8 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		C5BA65B2EB8AE3475F3560ED /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B7D8B496685EF731A61AA1E0 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		B357B6F31FE0AAF58AD577D7 /* UnslothMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnslothMobileApp.swift; sourceTree = "<group>"; };
+		8449C5982284662783DDB813 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		DE36B730EE6AF5CFD123D897 /* ConnectionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionManager.swift; sourceTree = "<group>"; };
+		5967F90B36B74BE0946EADA8 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		0C35A821F39CEFAC7B196A11 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
+		7718CA7F25FB8328F500513F /* SSEClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSEClient.swift; sourceTree = "<group>"; };
+		FC9B5FDA16AFC4EE9F1F6F0C /* ServerProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerProfile.swift; sourceTree = "<group>"; };
+		5ADCBC5CB91980EDA7CB17F5 /* ChatSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatSettingsSheet.swift; sourceTree = "<group>"; };
+		CA69F72AFA5285D0B89F00F6 /* ChatTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatTabView.swift; sourceTree = "<group>"; };
+		D2D6A28839BEC0B4F17B3161 /* ChatThreadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatThreadView.swift; sourceTree = "<group>"; };
+		D882DAFB8D761D07B81BA023 /* ProjectsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsView.swift; sourceTree = "<group>"; };
+		D438CD2EF8B56BF35B97D6E1 /* ModelLoadSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelLoadSheet.swift; sourceTree = "<group>"; };
+		A6B8320E9DB3820A87766D77 /* ModelsTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelsTabView.swift; sourceTree = "<group>"; };
+		507B4F36EC1E35A5EC5A583B /* BiometricLockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricLockView.swift; sourceTree = "<group>"; };
+		E9D0743CF2EB040631B0F12E /* ServerSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSetupView.swift; sourceTree = "<group>"; };
+		E967476BC92E1B379BC6043C /* AutomationToolsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomationToolsView.swift; sourceTree = "<group>"; };
+		A9898F2FC96E9180B81834E2 /* MonitorSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitorSettingsView.swift; sourceTree = "<group>"; };
+		D69E58E489CE47FB8820F724 /* ProxyDiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyDiagnosticsView.swift; sourceTree = "<group>"; };
+		36BAAD4E76C2B782C822C0AB /* AudioStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioStudioView.swift; sourceTree = "<group>"; };
+		D263E85BE5CB1FDD7501D351 /* CharactersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CharactersView.swift; sourceTree = "<group>"; };
+		76B9C219250F27C78B7C18FF /* ImageGenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageGenView.swift; sourceTree = "<group>"; };
+		0AF987BF14E141475E2C26E1 /* MediaStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaStudioView.swift; sourceTree = "<group>"; };
+		AF3CF42584432DA1EC6EA49C /* VideoGenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoGenView.swift; sourceTree = "<group>"; };
+		0F4CA660D86B24CD7E4C83F2 /* DatasetsRAGView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatasetsRAGView.swift; sourceTree = "<group>"; };
+		080ED54430C607F5C69CF2F3 /* ExportSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportSheetView.swift; sourceTree = "<group>"; };
+		13D24FF67569BE1AD97C16FB /* TrainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainTabView.swift; sourceTree = "<group>"; };
+		D3F0EA31E9E4279FC498EBB7 /* TrainingConfigView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingConfigView.swift; sourceTree = "<group>"; };
+		80DE2EEEBBDFE7DA182F1EA8 /* AuthModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthModels.swift; sourceTree = "<group>"; };
+		07F174927F0818737B6A4179 /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModels.swift; sourceTree = "<group>"; };
+		A0DA16C4A2EC9CA555B91535 /* DatasetRAGModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatasetRAGModels.swift; sourceTree = "<group>"; };
+		A4F66EB440A3027B385714C4 /* MediaModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaModels.swift; sourceTree = "<group>"; };
+		996CAC91F70C9F9F2FFF27BD /* ModelInventoryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelInventoryModels.swift; sourceTree = "<group>"; };
+		951A4AA17C1B43FD744E4DC9 /* SystemSettingsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSettingsModels.swift; sourceTree = "<group>"; };
+		F297482FB00F14B59F784E7F /* TrainingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingModels.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+/* Begin PBXFrameworksBuildPhase section */
+		CA8003021206097066E984FF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+/* Begin PBXGroup section */
+		9C3925A1C58D23473F08CCC0 = {
+			isa = PBXGroup;
+			children = (
+				DB2BFDFA86CB2D21FDEFF426 /* UnslothMobile */,
+				5151B46607EBC8890D8DFCC2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5151B46607EBC8890D8DFCC2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9D9BF45B1CBF69D023D7F0AD /* UnslothMobile.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DB2BFDFA86CB2D21FDEFF426 /* UnslothMobile */ = {
+			isa = PBXGroup;
+			children = (
+				1C48CE29E4E135EE62951B22 /* App */,
+				FCB24FEA60EE0B8304C26869 /* Assets.xcassets */,
+				410188F9DC6E499FEC68BCF6 /* Core */,
+				1F26A8704D8CDB03D5D3D4BB /* Features */,
+				B714AE17F5D767B2D922EC4C /* Info.plist */,
+				BF657CFE8769AAE6C0570C29 /* Models */,
+			);
+			path = UnslothMobile;
+			sourceTree = "<group>";
+		};
+		1C48CE29E4E135EE62951B22 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				4FA311C6AD515BC20EEADCC8 /* AppState.swift */,
+				C5BA65B2EB8AE3475F3560ED /* ContentView.swift */,
+				B7D8B496685EF731A61AA1E0 /* Theme.swift */,
+				B357B6F31FE0AAF58AD577D7 /* UnslothMobileApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		410188F9DC6E499FEC68BCF6 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				8449C5982284662783DDB813 /* APIClient.swift */,
+				DE36B730EE6AF5CFD123D897 /* ConnectionManager.swift */,
+				5967F90B36B74BE0946EADA8 /* KeychainStore.swift */,
+				0C35A821F39CEFAC7B196A11 /* NotificationManager.swift */,
+				7718CA7F25FB8328F500513F /* SSEClient.swift */,
+				FC9B5FDA16AFC4EE9F1F6F0C /* ServerProfile.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		1F26A8704D8CDB03D5D3D4BB /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				4536329E5AC5C2FED7C2A3E0 /* Chat */,
+				80FB1E6CCE6DEABDFE03C5C9 /* Models */,
+				3BF44E8269DC59BEDCE7E9BB /* Onboarding */,
+				E74680E53F3891CD30247774 /* Settings */,
+				950662A3627552F83382A971 /* Studio */,
+				095523ED1E1F80D260036601 /* Train */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		4536329E5AC5C2FED7C2A3E0 /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				5ADCBC5CB91980EDA7CB17F5 /* ChatSettingsSheet.swift */,
+				CA69F72AFA5285D0B89F00F6 /* ChatTabView.swift */,
+				D2D6A28839BEC0B4F17B3161 /* ChatThreadView.swift */,
+				D882DAFB8D761D07B81BA023 /* ProjectsView.swift */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
+		80FB1E6CCE6DEABDFE03C5C9 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				D438CD2EF8B56BF35B97D6E1 /* ModelLoadSheet.swift */,
+				A6B8320E9DB3820A87766D77 /* ModelsTabView.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		3BF44E8269DC59BEDCE7E9BB /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				507B4F36EC1E35A5EC5A583B /* BiometricLockView.swift */,
+				E9D0743CF2EB040631B0F12E /* ServerSetupView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		E74680E53F3891CD30247774 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				E967476BC92E1B379BC6043C /* AutomationToolsView.swift */,
+				A9898F2FC96E9180B81834E2 /* MonitorSettingsView.swift */,
+				D69E58E489CE47FB8820F724 /* ProxyDiagnosticsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		950662A3627552F83382A971 /* Studio */ = {
+			isa = PBXGroup;
+			children = (
+				36BAAD4E76C2B782C822C0AB /* AudioStudioView.swift */,
+				D263E85BE5CB1FDD7501D351 /* CharactersView.swift */,
+				76B9C219250F27C78B7C18FF /* ImageGenView.swift */,
+				0AF987BF14E141475E2C26E1 /* MediaStudioView.swift */,
+				AF3CF42584432DA1EC6EA49C /* VideoGenView.swift */,
+			);
+			path = Studio;
+			sourceTree = "<group>";
+		};
+		095523ED1E1F80D260036601 /* Train */ = {
+			isa = PBXGroup;
+			children = (
+				0F4CA660D86B24CD7E4C83F2 /* DatasetsRAGView.swift */,
+				080ED54430C607F5C69CF2F3 /* ExportSheetView.swift */,
+				13D24FF67569BE1AD97C16FB /* TrainTabView.swift */,
+				D3F0EA31E9E4279FC498EBB7 /* TrainingConfigView.swift */,
+			);
+			path = Train;
+			sourceTree = "<group>";
+		};
+		BF657CFE8769AAE6C0570C29 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				80DE2EEEBBDFE7DA182F1EA8 /* AuthModels.swift */,
+				07F174927F0818737B6A4179 /* ChatModels.swift */,
+				A0DA16C4A2EC9CA555B91535 /* DatasetRAGModels.swift */,
+				A4F66EB440A3027B385714C4 /* MediaModels.swift */,
+				996CAC91F70C9F9F2FFF27BD /* ModelInventoryModels.swift */,
+				951A4AA17C1B43FD744E4DC9 /* SystemSettingsModels.swift */,
+				F297482FB00F14B59F784E7F /* TrainingModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+/* Begin PBXNativeTarget section */
+		3F06911BE598D556A3A64660 /* UnslothMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D28A2B497FA98060CD1B56AC /* Build configuration list for PBXNativeTarget "UnslothMobile" */;
+			buildPhases = (
+				28BE49E1E42D704C38EEA420 /* Sources */,
+				CA8003021206097066E984FF /* Frameworks */,
+				E26E44B743A848DED8844ED9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = UnslothMobile;
+			productName = UnslothMobile;
+			productReference = 9D9BF45B1CBF69D023D7F0AD /* UnslothMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+/* Begin PBXProject section */
+		3B1732FD811B802441CF79AC /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1540;
+				LastUpgradeCheck = 1540;
+			};
+			buildConfigurationList = 3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "UnslothMobile" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 9C3925A1C58D23473F08CCC0;
+			productRefGroup = 5151B46607EBC8890D8DFCC2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3F06911BE598D556A3A64660 /* UnslothMobile */,
+			);
+		};
+/* End PBXProject section */
+/* Begin PBXResourcesBuildPhase section */
+		E26E44B743A848DED8844ED9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1EA5219CC056C0B808A2E506 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+/* Begin PBXSourcesBuildPhase section */
+		28BE49E1E42D704C38EEA420 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				18596BC93D16D602A35AD969 /* AppState.swift in Sources */,
+				AC4B962A4F5713F02CB5EFFF /* ContentView.swift in Sources */,
+				398744495791BEAF5C45CE40 /* Theme.swift in Sources */,
+				2F519D6B2AFE34A53BA46043 /* UnslothMobileApp.swift in Sources */,
+				04D11843DB999864B1E98DA8 /* APIClient.swift in Sources */,
+				A39D984127859785D7CF0684 /* ConnectionManager.swift in Sources */,
+				CF83E9E80F1E9A6FB7203733 /* KeychainStore.swift in Sources */,
+				9204B4198BD2B6CA9F5A7E17 /* NotificationManager.swift in Sources */,
+				3A26E37A4454C637A3DDC440 /* SSEClient.swift in Sources */,
+				945EF39A3BD5013B39D57B31 /* ServerProfile.swift in Sources */,
+				A21D27C4E25E075944B4D4FE /* ChatSettingsSheet.swift in Sources */,
+				31BB7554FD0F2B645D74F249 /* ChatTabView.swift in Sources */,
+				B94BB4C25A83376BA11C5A99 /* ChatThreadView.swift in Sources */,
+				000EE0C599C6DB51E27295BC /* ProjectsView.swift in Sources */,
+				DB5A4083CE39856F4E291F67 /* ModelLoadSheet.swift in Sources */,
+				63CD270C3EED60A638417783 /* ModelsTabView.swift in Sources */,
+				904B6E13BEB045D329FB63B2 /* BiometricLockView.swift in Sources */,
+				ADFBA1C26C91D9B4E9F8E8E1 /* ServerSetupView.swift in Sources */,
+				7A812E950C7E7525A498D0E6 /* AutomationToolsView.swift in Sources */,
+				EDFD8E6CF7739E8D20121B14 /* MonitorSettingsView.swift in Sources */,
+				F412028C457DEF3CD29E6C9C /* ProxyDiagnosticsView.swift in Sources */,
+				A636C57BC549A0571CDCA905 /* AudioStudioView.swift in Sources */,
+				20C52165CCF668794716E7AB /* CharactersView.swift in Sources */,
+				969F1B18D7EDFD927125A05E /* ImageGenView.swift in Sources */,
+				66E89E2E9769F576230962CB /* MediaStudioView.swift in Sources */,
+				3FF661D3CCEB1D007A6044AE /* VideoGenView.swift in Sources */,
+				B8C4307DB69BFF9004C661E5 /* DatasetsRAGView.swift in Sources */,
+				5670AFC6770147FE1EE2DE36 /* ExportSheetView.swift in Sources */,
+				E124ED4B69777A7F9DDAD9C7 /* TrainTabView.swift in Sources */,
+				64B4181A2430884E6777C94C /* TrainingConfigView.swift in Sources */,
+				618EEE0AF2654F332E6FCCEC /* AuthModels.swift in Sources */,
+				E903DEA422FD883907F9CDB6 /* ChatModels.swift in Sources */,
+				06218BC2EE99523F745AF1D7 /* DatasetRAGModels.swift in Sources */,
+				F159F2B0B8EA60086CBCAF9E /* MediaModels.swift in Sources */,
+				97E74B06E5030C01040AE880 /* ModelInventoryModels.swift in Sources */,
+				1009885410390F7A15FD6E5B /* SystemSettingsModels.swift in Sources */,
+				9E881AF6A6E05FFCCBBFB9A0 /* TrainingModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+/* Begin XCBuildConfiguration section */
+		855D4B0C75ECD556474FD8F5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+			};
+			name = Debug;
+		};
+		4E74312DBBD620AE1CB5D771 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		112DB64EE5DD2663C7F9CA6C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = UnslothMobile/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.unsloth.mobile;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1DD7FB0A527F4C0E67C68D57 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = UnslothMobile/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.unsloth.mobile;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+/* Begin XCConfigurationList section */
+		3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "UnslothMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				855D4B0C75ECD556474FD8F5 /* Debug */,
+				4E74312DBBD620AE1CB5D771 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D28A2B497FA98060CD1B56AC /* Build configuration list for PBXNativeTarget "UnslothMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				112DB64EE5DD2663C7F9CA6C /* Debug */,
+				1DD7FB0A527F4C0E67C68D57 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 3B1732FD811B802441CF79AC /* Project object */;
+}

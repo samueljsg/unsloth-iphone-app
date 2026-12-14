@@ -1,0 +1,37 @@
+# Caddyfile for seamless iPhone access to Unsloth Studio
+# Tuned for SSE token streaming, WebSockets, large dataset uploads, and long model loads.
+
+unsloth.yourdomain.com {
+    # Optional: Require a secret proxy header (add the same header in Unsloth Mobile -> Reverse Proxy Settings)
+    # @unauthorized not header X-Proxy-Token "REPLACE_WITH_LONG_RANDOM_SECRET"
+    # respond @unauthorized 403
+
+    # Optional: Enable mTLS client certificate authentication (import the .p12 in Unsloth Mobile)
+    # tls {
+    #     client_auth {
+    #         mode require_and_verify
+    #         trusted_ca_cert_file /etc/caddy/unsloth-client-ca.pem
+    #     }
+    # }
+
+    request_body {
+        max_size 1GB
+    }
+
+    reverse_proxy 127.0.0.1:8000 {
+        # CRITICAL: Disable buffering so SSE chat tokens & training logs arrive immediately
+        flush_interval -1
+
+        transport http {
+            # Long timeouts for multi-GB GGUF loads (/api/inference/load) and model exports
+            response_header_timeout 15m
+            read_timeout 15m
+            write_timeout 15m
+        }
+
+        header_up Host {upstream_hostport}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
