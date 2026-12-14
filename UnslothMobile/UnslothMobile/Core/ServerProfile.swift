@@ -68,6 +68,7 @@ struct ServerProfile: Codable, Identifiable, Hashable {
     // Keychain key helpers scoped to profile ID
     var accessTokenKey: String { "profile.\(id.uuidString).accessToken" }
     var refreshTokenKey: String { "profile.\(id.uuidString).refreshToken" }
+    var passwordKey: String { "profile.\(id.uuidString).password" }
     var apiKeyKey: String { "profile.\(id.uuidString).apiKey" }
     var proxyHeadersKey: String { "profile.\(id.uuidString).proxyHeaders" }
     var clientCertDataKey: String { "profile.\(id.uuidString).p12Data" }

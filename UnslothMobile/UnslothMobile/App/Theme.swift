@@ -109,3 +109,34 @@ struct AuthenticatedImageView: View {
         }
     }
 }
+
+// MARK: - App-Wide Keyboard Dismissal
+
+extension UIApplication {
+    static func dismissKeyboard() {
+        shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
+struct DismissableKeyboardModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button {
+                        UIApplication.dismissKeyboard()
+                    } label: {
+                        Label("Hide Keyboard", systemImage: "keyboard.chevron.compact.down")
+                    }
+                }
+            }
+    }
+}
+
+extension View {
+    func dismissableKeyboard() -> some View {
+        modifier(DismissableKeyboardModifier())
+    }
+}

@@ -10,12 +10,15 @@ struct ModelsTabView: View {
     @State private var engines: [EngineInfo] = []
     @State private var llamaStatus: LlamaUpdateStatus?
     @State private var downloadProgress: DownloadProgressResponse?
+    @State private var activeDownloads: [ActiveDownloadItem] = []
 
     @State private var searchText: String = ""
     @State private var customRepoInput: String = ""
     @State private var loadTargetPath: String?
     @State private var loadTargetIsLoRA: Bool = false
+    @State private var loadTargetIsDiffusion: Bool = false
     @State private var showLoadSheet: Bool = false
+    @State private var showHubSearchSheet: Bool = false
     @State private var isLoadingData: Bool = false
     @State private var actionFeedback: String?
 
@@ -43,6 +46,26 @@ struct ModelsTabView: View {
                     }
                 }
 
+                // Active Hub Downloads
+                if !activeDownloads.isEmpty {
+                    Section("Active Server Downloads (\(activeDownloads.count))") {
+                        ForEach(activeDownloads) { item in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.repo_id ?? "Downloading…")
+                                        .font(.subheadline.weight(.semibold))
+                                        .lineLimit(1)
+                                    if let v = item.variant, !v.isEmpty {
+                                        Text(v).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                StatusPill(text: item.state, color: UnslothTheme.emerald)
+                            }
+                        }
+                    }
+                }
+
                 // Loaded Models in VRAM
                 Section("Loaded in Memory (\(appState.loadedModels.count))") {
                     if appState.loadedModels.isEmpty {
@@ -63,7 +86,7 @@ struct ModelsTabView: View {
                                         if let eng = model.engine {
                                             StatusPill(text: eng, color: UnslothTheme.emerald)
                                         }
-                                        if let q = model.gguf_variant {
+                                        if let q = model.resolvedQuant {
                                             StatusPill(text: q, color: .blue)
                                         }
                                         if let mib = model.resident_mib {
@@ -75,7 +98,7 @@ struct ModelsTabView: View {
                                 }
                                 Spacer()
                                 Button("Unload", role: .destructive) {
-                                    Task { await unloadModel(model.model_id ?? model.displayName) }
+                                    Task { await unloadModel(model.resolvedModelID ?? model.displayName) }
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
@@ -85,15 +108,24 @@ struct ModelsTabView: View {
                 }
 
                 // Quick Load Hugging Face Repo / Model ID
-                Section("Quick Load from Hugging Face or Local Path") {
+                Section("Hugging Face Hub & Quick Load") {
+                    Button {
+                        showHubSearchSheet = true
+                    } label: {
+                        Label("Search Hugging Face Models…", systemImage: "magnifyingglass.circle.fill")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(UnslothTheme.emerald)
+                    }
+
                     HStack {
-                        TextField("e.g. unsloth/Qwen3-8B-GGUF", text: $customRepoInput)
+                        TextField("Or enter repo ID (e.g. unsloth/Qwen3-8B-GGUF)", text: $customRepoInput)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .font(.subheadline)
                         Button("Load") {
                             loadTargetPath = customRepoInput.trimmingCharacters(in: .whitespacesAndNewlines)
                             loadTargetIsLoRA = false
+                            loadTargetIsDiffusion = false
                             showLoadSheet = true
                         }
                         .buttonStyle(.borderedProminent)
@@ -134,13 +166,26 @@ struct ModelsTabView: View {
             }
             .searchable(text: $searchText, prompt: "Filter models")
             .navigationTitle("Models")
+            .dismissableKeyboard()
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showHubSearchSheet = true
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .accessibilityLabel("Search Hugging Face")
+
                     Button {
                         Task { await refreshAll() }
                     } label: {
                         Image(systemName: "arrow.clockwise")
                     }
+                }
+            }
+            .sheet(isPresented: $showHubSearchSheet) {
+                HubModelSearchSheet(appState: appState, initialCategory: .all) {
+                    Task { await refreshAll() }
                 }
             }
             .refreshable {
@@ -152,6 +197,7 @@ struct ModelsTabView: View {
                         appState: appState,
                         modelPath: path,
                         isLoRA: loadTargetIsLoRA,
+                        isDiffusion: loadTargetIsDiffusion,
                         onLoaded: {
                             showLoadSheet = false
                             Task {
@@ -196,6 +242,7 @@ struct ModelsTabView: View {
                         Button("Load") {
                             loadTargetPath = repo.load_id ?? repo.repo_id
                             loadTargetIsLoRA = (repo.model_format == "adapter")
+                            loadTargetIsDiffusion = (repo.diffusers == true || (repo.task ?? "").lowercased().contains("image"))
                             showLoadSheet = true
                         }
                         .buttonStyle(.bordered)
@@ -239,6 +286,7 @@ struct ModelsTabView: View {
                         Button("Load") {
                             loadTargetPath = model.path ?? model.displayName
                             loadTargetIsLoRA = false
+                            loadTargetIsDiffusion = (model.task ?? "").lowercased().contains("image")
                             showLoadSheet = true
                         }
                         .buttonStyle(.bordered)
@@ -274,6 +322,7 @@ struct ModelsTabView: View {
                         Button("Load") {
                             loadTargetPath = lora.path ?? lora.name ?? lora.id
                             loadTargetIsLoRA = true
+                            loadTargetIsDiffusion = false
                             showLoadSheet = true
                         }
                         .buttonStyle(.bordered)
@@ -334,16 +383,16 @@ struct ModelsTabView: View {
         async let localTask: LocalModelsResponse? = try? client.request(LocalModelsResponse.self, path: "/api/models/local")
         async let lorasTask: LoRAListResponse? = try? client.request(LoRAListResponse.self, path: "/api/models/loras")
         async let llamaTask: LlamaUpdateStatus? = try? client.request(LlamaUpdateStatus.self, path: "/api/llama/update-status")
-        async let dlTask: DownloadProgressResponse? = try? client.request(DownloadProgressResponse.self, path: "/api/models/download-progress")
         async let engTask: [EngineInfo]? = try? client.request([EngineInfo].self, path: "/api/engines")
+        async let activeDLTask: ActiveDownloadsListResponse? = try? client.request(ActiveDownloadsListResponse.self, path: "/api/hub/active-downloads")
 
-        let (c, l, lr, ll, dl, eng) = await (cachedTask, localTask, lorasTask, llamaTask, dlTask, engTask)
+        let (c, l, lr, ll, eng, adl) = await (cachedTask, localTask, lorasTask, llamaTask, engTask, activeDLTask)
         if let c { cachedModels = c.cached }
         if let l { localModels = l.allModels }
         if let lr { loras = lr.allLoRAs }
         if let ll { llamaStatus = ll }
-        downloadProgress = dl
         if let eng { engines = eng }
+        activeDownloads = adl?.downloads ?? []
         await appState.refreshGlobalStatus()
     }
 

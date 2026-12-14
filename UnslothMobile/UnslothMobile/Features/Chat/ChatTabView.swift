@@ -10,6 +10,7 @@ struct ChatTabView: View {
     @State private var showThreadsSheet: Bool = false
     @State private var showProjectsSheet: Bool = false
     @State private var showModelQuickPicker: Bool = false
+    @State private var showHubSearch: Bool = false
     @State private var searchText: String = ""
     @State private var isLoadingThreads: Bool = false
 
@@ -51,7 +52,7 @@ struct ChatTabView: View {
                         VStack(spacing: 1) {
                             HStack(spacing: 4) {
                                 Circle()
-                                    .fill(appState.inferenceStatus?.active_model != nil ? UnslothTheme.emerald : .orange)
+                                    .fill((appState.inferenceStatus?.active_model != nil || !appState.loadedModels.isEmpty) ? UnslothTheme.emerald : .orange)
                                     .frame(width: 7, height: 7)
                                 Text(shortModelName(appState.activeModelName))
                                     .font(.subheadline.weight(.semibold))
@@ -71,6 +72,16 @@ struct ChatTabView: View {
                 }
 
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    if selectedThread != nil {
+                        Button {
+                            NotificationCenter.default.post(name: .unslothRefreshActiveThread, object: nil)
+                            Task { await loadThreadsAndProjects() }
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .accessibilityLabel("Refresh Chat")
+                    }
+
                     Button {
                         showProjectsSheet = true
                     } label: {
@@ -89,6 +100,11 @@ struct ChatTabView: View {
             .sheet(isPresented: $showThreadsSheet) {
                 threadsDrawerSheet
             }
+            .onChange(of: showThreadsSheet) { _, isPresented in
+                if isPresented {
+                    Task { await loadThreadsAndProjects() }
+                }
+            }
             .sheet(isPresented: $showProjectsSheet) {
                 ProjectsView(appState: appState, projects: $projects) { chosenProject in
                     selectedProjectFilter = chosenProject
@@ -98,6 +114,11 @@ struct ChatTabView: View {
             }
             .sheet(isPresented: $showModelQuickPicker) {
                 quickModelPickerSheet
+            }
+            .sheet(isPresented: $showHubSearch) {
+                HubModelSearchSheet(appState: appState, initialCategory: .llm) {
+                    Task { await appState.refreshGlobalStatus() }
+                }
             }
             .task {
                 await loadThreadsAndProjects()
@@ -214,10 +235,23 @@ struct ChatTabView: View {
                         showThreadsSheet = false
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        Task { await loadThreadsAndProjects() }
+                    } label: {
+                        if isLoadingThreads {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                    }
+                    .accessibilityLabel("Refresh Conversations")
+                    .disabled(isLoadingThreads)
+
                     Button("Done") { showThreadsSheet = false }
                 }
             }
+            .dismissableKeyboard()
             .refreshable {
                 await loadThreadsAndProjects()
             }
@@ -239,6 +273,9 @@ struct ChatTabView: View {
                                     Text(model.displayName)
                                         .font(.subheadline.weight(.medium))
                                     HStack(spacing: 8) {
+                                        if let q = model.resolvedQuant {
+                                            Text(q)
+                                        }
                                         if let ctx = model.context_length {
                                             Text("Ctx \(ctx)")
                                         }
@@ -253,7 +290,7 @@ struct ChatTabView: View {
                                     .foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                if appState.inferenceStatus?.active_model == model.model_id || appState.loadedModels.count == 1 {
+                                if appState.inferenceStatus?.active_model == model.resolvedModelID || appState.loadedModels.count == 1 {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(UnslothTheme.emerald)
                                 }
@@ -265,9 +302,16 @@ struct ChatTabView: View {
                 Section {
                     Button {
                         showModelQuickPicker = false
+                        showHubSearch = true
+                    } label: {
+                        Label("Search Hugging Face Models…", systemImage: "magnifyingglass")
+                    }
+
+                    Button {
+                        showModelQuickPicker = false
                         appState.selectedTab = .models
                     } label: {
-                        Label("Load or Manage Models…", systemImage: "cpu")
+                        Label("Load or Manage Local Models…", systemImage: "cpu")
                     }
                 }
             }

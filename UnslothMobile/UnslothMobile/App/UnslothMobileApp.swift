@@ -26,7 +26,9 @@ struct UnslothMobileApp: App {
                 }
             }
             .onChange(of: scenePhase) { _, newPhase in
-                if newPhase == .active {
+                if newPhase == .background {
+                    appState.handleEnterBackground()
+                } else if newPhase == .active {
                     Task { await appState.handleReturnToForeground() }
                 }
             }

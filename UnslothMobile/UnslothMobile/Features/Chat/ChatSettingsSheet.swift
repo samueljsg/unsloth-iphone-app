@@ -92,6 +92,7 @@ struct ChatSettingsSheet: View {
             }
             .navigationTitle("Chat Parameters")
             .navigationBarTitleDisplayMode(.inline)
+            .dismissableKeyboard()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }

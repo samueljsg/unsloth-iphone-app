@@ -29,6 +29,7 @@ struct MediaStudioView: View {
                 }
             }
             .navigationTitle("Studio")
+            .dismissableKeyboard()
         }
     }
 }

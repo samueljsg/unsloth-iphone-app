@@ -33,6 +33,7 @@ struct TrainTabView: View {
                 }
             }
             .navigationTitle("Fine-Tuning")
+            .dismissableKeyboard()
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {

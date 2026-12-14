@@ -96,6 +96,7 @@ struct ExportSheetView: View {
             }
             .navigationTitle("Export Model")
             .navigationBarTitleDisplayMode(.inline)
+            .dismissableKeyboard()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }

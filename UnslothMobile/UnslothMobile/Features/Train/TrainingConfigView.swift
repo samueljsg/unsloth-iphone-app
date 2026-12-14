@@ -142,6 +142,7 @@ struct TrainingConfigView: View {
             }
             .navigationTitle("Configure Fine-Tune")
             .navigationBarTitleDisplayMode(.inline)
+            .dismissableKeyboard()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

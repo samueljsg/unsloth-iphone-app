@@ -46,6 +46,7 @@ final class AppState {
 
     private var lastTrainingPhase: String = "idle"
     private var heartbeatTask: Task<Void, Never>?
+    private var didEnterBackground: Bool = false
 
     var activeProfile: ServerProfile? {
         guard let id = activeProfileID else { return profiles.first }
@@ -54,6 +55,8 @@ final class AppState {
 
     var activeModelName: String {
         inferenceStatus?.active_model
+            ?? inferenceStatus?.model_identifier
+            ?? inferenceStatus?.loaded?.first
             ?? loadedModels.first?.displayName
             ?? "No Model Loaded"
     }
@@ -64,6 +67,22 @@ final class AppState {
         loadProfiles()
         if let profile = activeProfile {
             attachProfile(profile)
+            // Optimistically restore saved session so the app opens directly into ContentView
+            isAuthenticated = hasStoredCredentials(for: profile)
+        }
+    }
+
+    func hasStoredCredentials(for profile: ServerProfile) -> Bool {
+        switch profile.authMode {
+        case .keyless:
+            return true
+        case .apiKey:
+            return !(KeychainStore.shared.readString(forKey: profile.apiKeyKey) ?? "").isEmpty
+        case .sessionJWT:
+            let hasAccess = !(KeychainStore.shared.readString(forKey: profile.accessTokenKey) ?? "").isEmpty
+            let hasRefresh = !(KeychainStore.shared.readString(forKey: profile.refreshTokenKey) ?? "").isEmpty
+            let hasPassword = !(KeychainStore.shared.readString(forKey: profile.passwordKey) ?? "").isEmpty
+            return hasAccess || hasRefresh || hasPassword
         }
     }
 
@@ -109,6 +128,7 @@ final class AppState {
     func deleteProfile(_ profile: ServerProfile) {
         KeychainStore.shared.delete(forKey: profile.accessTokenKey)
         KeychainStore.shared.delete(forKey: profile.refreshTokenKey)
+        KeychainStore.shared.delete(forKey: profile.passwordKey)
         KeychainStore.shared.delete(forKey: profile.apiKeyKey)
         KeychainStore.shared.delete(forKey: profile.proxyHeadersKey)
         KeychainStore.shared.delete(forKey: profile.clientCertDataKey)
@@ -168,7 +188,7 @@ final class AppState {
         }
         connectionBannerMessage = nil
 
-        // Validate credentials silently
+        // Validate credentials silently (only sign out on a confirmed 401 unauthorized)
         switch profile.authMode {
         case .keyless:
             isAuthenticated = true
@@ -176,17 +196,38 @@ final class AppState {
             let hasKey = !(KeychainStore.shared.readString(forKey: profile.apiKeyKey) ?? "").isEmpty
             isAuthenticated = hasKey
         case .sessionJWT:
-            let hasToken = !(KeychainStore.shared.readString(forKey: profile.accessTokenKey) ?? "").isEmpty
-            if hasToken {
-                do {
-                    currentUserIdentity = try await client.request(AuthIdentityResponse.self, path: "/api/auth/identity")
-                    isAuthenticated = true
-                } catch {
-                    // APIClient already attempted refresh on 401; if still failing, prompt login
-                    isAuthenticated = false
-                }
-            } else {
+            let hasAccess = !(KeychainStore.shared.readString(forKey: profile.accessTokenKey) ?? "").isEmpty
+            let hasRefresh = !(KeychainStore.shared.readString(forKey: profile.refreshTokenKey) ?? "").isEmpty
+            let hasPassword = !(KeychainStore.shared.readString(forKey: profile.passwordKey) ?? "").isEmpty
+
+            guard hasAccess || hasRefresh || hasPassword else {
                 isAuthenticated = false
+                break
+            }
+
+            if !hasAccess {
+                do {
+                    _ = try await client.refreshJWTToken()
+                } catch APIError.unauthorized {
+                    isAuthenticated = false
+                    break
+                } catch {
+                    // Keep existing session state on transient network error
+                    connectionBannerMessage = "Reconnecting to \(profile.name)…"
+                    return
+                }
+            }
+
+            do {
+                let status = try await client.request(InferenceStatusResponse.self, path: "/api/inference/status")
+                inferenceStatus = status
+                isAuthenticated = true
+            } catch APIError.unauthorized {
+                // APIClient already attempted refresh + Keychain silent re-login; credentials are invalid
+                isAuthenticated = false
+            } catch {
+                // Keep user in app on transient errors instead of forcing re-login
+                isAuthenticated = true
             }
         }
 
@@ -200,6 +241,7 @@ final class AppState {
         profile: ServerProfile,
         username: String,
         password: String?,
+        rememberPassword: Bool = true,
         apiKey: String?,
         proxyHeaders: [ProxyHeaderPair]
     ) async throws {
@@ -237,8 +279,13 @@ final class AppState {
             )
             try KeychainStore.shared.save(token.access_token, forKey: updated.accessTokenKey)
             try KeychainStore.shared.save(token.refresh_token, forKey: updated.refreshTokenKey)
+            if rememberPassword, let password, !password.isEmpty {
+                try KeychainStore.shared.save(password, forKey: updated.passwordKey)
+            } else if !rememberPassword {
+                KeychainStore.shared.delete(forKey: updated.passwordKey)
+            }
             mustChangePassword = token.must_change_password ?? false
-            currentUserIdentity = try? await client.request(AuthIdentityResponse.self, path: "/api/auth/identity")
+            currentUserIdentity = AuthIdentityResponse(username: username, account_id: token.account_id, role: nil, display_name: username)
             isAuthenticated = true
 
         case .apiKey:
@@ -263,6 +310,7 @@ final class AppState {
                 try? await client.requestVoid(path: "/api/auth/logout", method: "POST")
                 KeychainStore.shared.delete(forKey: profile.accessTokenKey)
                 KeychainStore.shared.delete(forKey: profile.refreshTokenKey)
+                KeychainStore.shared.delete(forKey: profile.passwordKey)
             }
         }
         isAuthenticated = false
@@ -306,10 +354,16 @@ final class AppState {
         }
     }
 
-    func handleReturnToForeground() async {
+    func handleEnterBackground() {
+        didEnterBackground = true
         if requireBiometricLock {
             isUnlocked = false
         }
+    }
+
+    func handleReturnToForeground() async {
+        guard didEnterBackground else { return }
+        didEnterBackground = false
         guard activeProfile != nil else { return }
         await reconnectAndBootstrap()
     }

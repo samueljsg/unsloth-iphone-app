@@ -91,6 +91,7 @@ struct ProjectsView: View {
                     }
                     .navigationTitle("New Project")
                     .navigationBarTitleDisplayMode(.inline)
+                    .dismissableKeyboard()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Cancel") { showCreateSheet = false }

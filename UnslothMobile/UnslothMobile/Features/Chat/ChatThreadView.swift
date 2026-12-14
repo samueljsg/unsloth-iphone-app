@@ -4,6 +4,10 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+extension Notification.Name {
+    static let unslothRefreshActiveThread = Notification.Name("unsloth.refreshActiveThread")
+}
+
 struct ChatThreadView: View {
     @Bindable var appState: AppState
     @Binding var thread: StudioChatThread?
@@ -25,6 +29,10 @@ struct ChatThreadView: View {
     @State private var attachedFileText: String?
     @State private var showFileImporter: Bool = false
     @State private var showSettingsSheet: Bool = false
+    @State private var showDebugConsole: Bool = false
+    @State private var suppressNextThreadReloadID: String?
+    @State private var prefillStatusText: String?
+    @FocusState private var isComposerFocused: Bool
 
     // Voice Recording -> Whisper STT & Read Aloud TTS
     @State private var isRecordingVoice: Bool = false
@@ -42,6 +50,10 @@ struct ChatThreadView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                     Text(errorMessage).font(.caption).lineLimit(3)
                     Spacer()
+                    Button("Logs") { showDebugConsole = true }
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
                     Button { self.errorMessage = nil } label: {
                         Image(systemName: "xmark.circle.fill")
                     }
@@ -62,6 +74,7 @@ struct ChatThreadView: View {
                             ForEach(messages) { msg in
                                 ChatMessageBubble(
                                     message: msg,
+                                    prefillStatus: msg.isStreaming ? prefillStatusText : nil,
                                     isSpeaking: speakingMessageID == msg.id,
                                     onCopy: { UIPasteboard.general.string = msg.text },
                                     onSpeak: { Task { await speakMessage(msg) } },
@@ -76,8 +89,21 @@ struct ChatThreadView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 14)
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    isComposerFocused = false
+                }
+                .refreshable {
+                    await loadMessagesForCurrentThread()
+                }
                 .onChange(of: messages.last?.text) { _, _ in
+                    if let lastID = messages.last?.id {
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            proxy.scrollTo(lastID, anchor: .bottom)
+                        }
+                    }
+                }
+                .onChange(of: messages.last?.reasoning) { _, _ in
                     if let lastID = messages.last?.id {
                         withAnimation(.easeOut(duration: 0.15)) {
                             proxy.scrollTo(lastID, anchor: .bottom)
@@ -189,6 +215,7 @@ struct ChatThreadView: View {
                 .padding(.bottom, 6)
 
                 TextField("Message Unsloth Studio…", text: $inputText, axis: .vertical)
+                    .focused($isComposerFocused)
                     .lineLimit(1...6)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
@@ -235,8 +262,22 @@ struct ChatThreadView: View {
             .padding(.vertical, 8)
             .background(Color(uiColor: .systemBackground))
         }
+        .dismissableKeyboard()
+        .onReceive(NotificationCenter.default.publisher(for: .unslothRefreshActiveThread)) { _ in
+            Task { await loadMessagesForCurrentThread() }
+        }
         .sheet(isPresented: $showSettingsSheet) {
             ChatSettingsSheet(appState: appState, config: $sampling)
+        }
+        .sheet(isPresented: $showDebugConsole) {
+            NavigationStack {
+                DebugConsoleView(appState: appState)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showDebugConsole = false }
+                        }
+                    }
+            }
         }
         .photosPicker(isPresented: $showPhotoPicker, selection: $selectedPhotoItem, matching: .images)
         .fileImporter(
@@ -255,7 +296,11 @@ struct ChatThreadView: View {
                 }
             }
         }
-        .onChange(of: thread?.id) { _, _ in
+        .onChange(of: thread?.id) { _, newID in
+            if let newID, newID == suppressNextThreadReloadID {
+                suppressNextThreadReloadID = nil
+                return
+            }
             Task { await loadMessagesForCurrentThread() }
         }
         .task {
@@ -275,7 +320,7 @@ struct ChatThreadView: View {
                 .foregroundStyle(UnslothTheme.emerald)
             Text("Unsloth Studio")
                 .font(.title2.bold())
-            Text(appState.inferenceStatus?.active_model != nil
+            Text((appState.inferenceStatus?.active_model != nil || !appState.loadedModels.isEmpty)
                  ? "Ready with \(appState.activeModelName)"
                  : "Load a model in the Models tab or start chatting with a configured provider.")
                 .font(.subheadline)
@@ -340,6 +385,7 @@ struct ChatThreadView: View {
     // MARK: - Load & Sync Thread History
 
     private func loadMessagesForCurrentThread() async {
+        guard !isStreaming else { return }
         guard let thread else {
             messages = []
             return
@@ -371,7 +417,9 @@ struct ChatThreadView: View {
         let newID = UUID().uuidString.lowercased()
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         let title = String(firstUserMessage.prefix(48)).trimmingCharacters(in: .whitespacesAndNewlines)
-        let modelID = appState.inferenceStatus?.active_model ?? appState.loadedModels.first?.model_id ?? ""
+        let modelID = appState.inferenceStatus?.active_model
+            ?? appState.loadedModels.first?.resolvedModelID
+            ?? ""
 
         let localThread = StudioChatThread(
             id: newID,
@@ -381,6 +429,7 @@ struct ChatThreadView: View {
             createdAt: nowMs,
             updatedAt: nowMs
         )
+        suppressNextThreadReloadID = newID
         thread = localThread
 
         if let client = appState.apiClient {
@@ -443,12 +492,14 @@ struct ChatThreadView: View {
         let imageData = attachedImageData
         let attachNames = attachedFileName.map { [$0] } ?? []
 
-        // Clear composer immediately
+        // Clear composer and dismiss keyboard so the streaming response is easy to read
+        isComposerFocused = false
         inputText = ""
         attachedImageData = nil
         selectedPhotoItem = nil
         attachedFileName = nil
         attachedFileText = nil
+        prefillStatusText = nil
 
         let prevParentID = messages.last?.id
         let userMsg = LocalChatMessage(
@@ -459,6 +510,12 @@ struct ChatThreadView: View {
             attachmentNames: attachNames
         )
         messages.append(userMsg)
+        // Snapshot conversation history (including userMsg) before awaiting thread creation
+        let historySnapshot = messages
+
+        let cancelID = UUID().uuidString
+        currentCancelID = cancelID
+        isStreaming = true
 
         let threadID = await ensureServerThread(firstUserMessage: rawPrompt.isEmpty ? "Image Analysis" : rawPrompt)
         await persistMessage(userMsg, threadID: threadID, parentID: prevParentID)
@@ -472,16 +529,16 @@ struct ChatThreadView: View {
         )
         messages.append(assistantPlaceholder)
 
-        let cancelID = UUID().uuidString
-        currentCancelID = cancelID
-        isStreaming = true
-
-        // Build OpenAI/Unsloth message history
+        // Build OpenAI/Unsloth message history from the deterministic snapshot
         var apiMessages: [ChatCompletionMessagePayload] = []
         if !sampling.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             apiMessages.append(ChatCompletionMessagePayload(role: "system", content: .string(sampling.systemPrompt)))
         }
-        for m in messages.dropLast() {
+        for m in historySnapshot {
+            // Skip empty failed assistant placeholders so they don't confuse the model
+            if m.role == "assistant" && m.text.isEmpty && m.reasoning.isEmpty && m.imageData == nil {
+                continue
+            }
             if let img = m.imageData {
                 let b64 = img.base64EncodedString()
                 let parts: [JSONValue] = [
@@ -506,8 +563,19 @@ struct ChatThreadView: View {
         }
 
         let modelName = appState.inferenceStatus?.active_model
-            ?? appState.loadedModels.first?.model_id
+            ?? appState.loadedModels.first?.resolvedModelID
             ?? "default"
+
+        let resolvedReasoningEffort: String? = {
+            guard sampling.enableThinking else { return nil }
+            if let supported = appState.inferenceStatus?.reasoning_effort_levels, !supported.isEmpty {
+                if supported.contains(sampling.reasoningEffort) {
+                    return sampling.reasoningEffort
+                }
+                return appState.inferenceStatus?.reasoning_effort_default ?? supported.first
+            }
+            return sampling.reasoningEffort
+        }()
 
         let payload = ChatCompletionRequestPayload(
             model: modelName,
@@ -521,12 +589,13 @@ struct ChatThreadView: View {
             repetition_penalty: sampling.repetitionPenalty,
             presence_penalty: 0.0,
             enable_thinking: sampling.enableThinking,
-            reasoning_effort: sampling.reasoningEffort,
+            reasoning_effort: resolvedReasoningEffort,
             enable_tools: sampling.enableTools,
-            enabled_tools: enabledTools.isEmpty ? nil : enabledTools,
+            enabled_tools: (sampling.enableTools && !enabledTools.isEmpty) ? enabledTools : nil,
             mcp_enabled: sampling.mcpEnabled,
             deep_research_armed: sampling.deepResearchEnabled,
-            confirm_tool_calls: sampling.confirmToolCalls,
+            confirm_tool_calls: sampling.enableTools ? sampling.confirmToolCalls : false,
+            permission_mode: (sampling.enableTools && !sampling.confirmToolCalls) ? "off" : nil,
             image_base64: imageData?.base64EncodedString(),
             audio_base64: nil,
             thread_id: threadID,
@@ -543,10 +612,15 @@ struct ChatThreadView: View {
                 Task { @MainActor in
                     self.isStreaming = false
                     self.currentCancelID = nil
+                    self.prefillStatusText = nil
                     if let idx = self.messages.firstIndex(where: { $0.id == assistantID }) {
                         self.messages[idx].isStreaming = false
                         let finalMsg = self.messages[idx]
-                        await self.persistMessage(finalMsg, threadID: threadID, parentID: userMsg.id)
+                        if !finalMsg.text.isEmpty || !finalMsg.reasoning.isEmpty {
+                            await self.persistMessage(finalMsg, threadID: threadID, parentID: userMsg.id)
+                        } else if self.errorMessage != nil {
+                            self.messages.remove(at: idx)
+                        }
                     }
                     self.onThreadsChanged()
                 }
@@ -556,38 +630,59 @@ struct ChatThreadView: View {
                 let stream = try await client.streamSSE(
                     path: "/api/inference/chat/completions",
                     method: "POST",
-                    body: payload
+                    body: payload,
+                    extraHeaders: ["X-Unsloth-Events": "1"]
                 )
 
                 var insideThinkTag = false
+                var loggedEventCount = 0
 
                 for try await event in stream {
                     if Task.isCancelled { break }
                     let raw = event.data.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if loggedEventCount < 5 || raw.contains("\"error\"") {
+                        loggedEventCount += 1
+                        APIDebugLogger.shared.log(
+                            "SSE Event [\(event.event ?? "message")]",
+                            detail: String(raw.prefix(600)),
+                            level: raw.contains("\"error\"") ? .error : .stream,
+                            category: "SSE"
+                        )
+                    }
                     if raw == "[DONE]" { break }
                     guard let data = raw.data(using: .utf8),
                           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                        APIDebugLogger.shared.log(
+                            "SSE Non-JSON frame",
+                            detail: String(raw.prefix(600)),
+                            level: .error,
+                            category: "SSE"
+                        )
                         continue
                     }
 
                     await MainActor.run {
                         guard let idx = self.messages.firstIndex(where: { $0.id == assistantID }) else { return }
 
-                        // Handle custom tool confirmation / tool result events emitted by Unsloth Studio
+                        // Handle custom Unsloth Studio events (prefill progress, tool confirmation/results)
                         if let eventType = json["type"] as? String {
                             self.handleStudioEvent(type: eventType, json: json, messageIndex: idx)
-                            return
+                            if json["choices"] == nil {
+                                return
+                            }
                         }
 
                         // Standard OpenAI + Unsloth streaming delta
                         if let choices = json["choices"] as? [[String: Any]],
                            let first = choices.first,
                            let delta = first["delta"] as? [String: Any] {
-                            if let reasoningDelta = (delta["reasoning_content"] as? String) ?? (delta["reasoning"] as? String) {
+                            if let reasoningDelta = (delta["reasoning_content"] as? String) ?? (delta["reasoning"] as? String), !reasoningDelta.isEmpty {
+                                self.prefillStatusText = nil
                                 self.messages[idx].reasoning += reasoningDelta
                                 tokenCounter += 1
                             }
-                            if let contentDelta = delta["content"] as? String {
+                            if let contentDelta = delta["content"] as? String, !contentDelta.isEmpty {
+                                self.prefillStatusText = nil
                                 tokenCounter += 1
                                 // Split inline <think>...</think> blocks cleanly if model emits them inline
                                 var remaining = contentDelta
@@ -640,6 +735,12 @@ struct ChatThreadView: View {
                     }
                 }
             } catch {
+                APIDebugLogger.shared.log(
+                    "Chat stream error",
+                    detail: error.localizedDescription,
+                    level: .error,
+                    category: "CHAT"
+                )
                 await MainActor.run {
                     if !Task.isCancelled {
                         self.errorMessage = error.localizedDescription
@@ -654,6 +755,13 @@ struct ChatThreadView: View {
         let name = (json["tool_name"] as? String) ?? (json["name"] as? String) ?? type
 
         switch type {
+        case "generation_progress":
+            if let phase = json["phase"] as? String, phase == "prefill",
+               let processed = json["processed"] as? Int,
+               let total = json["total"] as? Int, total > 0 {
+                let pct = Int((Double(processed) / Double(total)) * 100)
+                prefillStatusText = "Reading prompt (\(pct)%)…"
+            }
         case "tool_approval_required", "tool_confirm":
             let args = (json["arguments"] as? String) ?? ""
             if let existing = messages[idx].toolEvents.firstIndex(where: { $0.id == tcID }) {
@@ -807,6 +915,7 @@ struct ChatThreadView: View {
 
 struct ChatMessageBubble: View {
     let message: LocalChatMessage
+    var prefillStatus: String? = nil
     let isSpeaking: Bool
     let onCopy: () -> Void
     let onSpeak: () -> Void
@@ -815,6 +924,9 @@ struct ChatMessageBubble: View {
     @State private var showReasoning: Bool = false
 
     private var isUser: Bool { message.role == "user" }
+    private var isActivelyThinking: Bool {
+        message.isStreaming && !message.reasoning.isEmpty && message.text.isEmpty
+    }
 
     var body: some View {
         HStack {
@@ -830,21 +942,54 @@ struct ChatMessageBubble: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
 
-                // Collapsible Thinking / Reasoning Section
+                // Expandable Thinking / Reasoning Card
                 if !message.reasoning.isEmpty {
-                    DisclosureGroup(isExpanded: $showReasoning) {
-                        Text(message.reasoning)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 4)
-                    } label: {
-                        Label(
-                            message.isStreaming && message.text.isEmpty ? "Thinking…" : "Reasoning",
-                            systemImage: "brain"
-                        )
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(UnslothTheme.emerald)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                showReasoning.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if isActivelyThinking {
+                                    ProgressView()
+                                        .controlSize(.mini)
+                                        .tint(UnslothTheme.emerald)
+                                } else {
+                                    Image(systemName: "brain")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(UnslothTheme.emerald)
+                                }
+                                Text(isActivelyThinking ? "Thinking…" : "Thought Process")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(UnslothTheme.emerald)
+                                Spacer()
+                                Text(showReasoning ? "Hide" : "Show")
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                Image(systemName: showReasoning ? "chevron.up" : "chevron.down")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+
+                        if showReasoning {
+                            Text(message.reasoning)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .textSelection(.enabled)
+                                .padding(.top, 2)
+                        } else if isActivelyThinking {
+                            // Subtle live 2-line preview while the model is thinking
+                            Text(message.reasoning.trimmingCharacters(in: .whitespacesAndNewlines))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                     .padding(10)
                     .background(UnslothTheme.emerald.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
@@ -896,10 +1041,17 @@ struct ChatMessageBubble: View {
                 }
 
                 // Message Body (Markdown)
-                if !message.text.isEmpty || message.isStreaming {
+                if !message.text.isEmpty || (message.isStreaming && message.reasoning.isEmpty) {
                     Group {
-                        if let attributed = try? AttributedString(
-                            markdown: message.text.isEmpty ? "…" : message.text,
+                        if message.text.isEmpty {
+                            HStack(spacing: 6) {
+                                ProgressView().controlSize(.mini)
+                                Text(prefillStatus ?? "Generating…")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } else if let attributed = try? AttributedString(
+                            markdown: message.text,
                             options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
                         ) {
                             Text(attributed)

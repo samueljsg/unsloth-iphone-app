@@ -16,14 +16,20 @@ struct ServerSetupView: View {
     @State private var authMode: StudioAuthMode = .sessionJWT
     @State private var username: String = "unsloth"
     @State private var password: String = ""
+    @State private var rememberPassword: Bool = true
     @State private var apiKey: String = ""
     @State private var allowSelfSignedTLS: Bool = false
     @State private var usesClientCertificate: Bool = false
     @State private var proxyHeaders: [ProxyHeaderPair] = []
+    @State private var showServerEndpoints: Bool = true
     @State private var showAdvancedProxy: Bool = false
     @State private var showCertPicker: Bool = false
     @State private var p12Password: String = ""
     @State private var importedP12Data: Data?
+
+    private var isReturningSignIn: Bool {
+        editingProfile == nil && appState.activeProfile != nil
+    }
 
     @State private var probeStatus: String?
     @State private var isProbing: Bool = false
@@ -56,39 +62,59 @@ struct ServerSetupView: View {
                     .listRowBackground(Color.clear)
                 }
 
-                Section("Server Endpoints") {
-                    TextField("Server Name", text: $profileName)
-                    TextField("Remote Proxy or Tailscale URL", text: $remoteURL)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    TextField("Optional Local LAN URL (auto-used on Wi-Fi)", text: $localURL)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    if !localURL.isEmpty {
-                        Toggle("Prefer Local LAN on Home Wi-Fi", isOn: $preferLocalOnWiFi)
-                    }
-
-                    Button {
-                        Task { await probeServer() }
-                    } label: {
+                if isReturningSignIn && !showServerEndpoints {
+                    Section("Saved Server") {
                         HStack {
-                            if isProbing {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Image(systemName: "antenna.radiowaves.left.and.right")
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(profileName.isEmpty ? "Unsloth Server" : profileName)
+                                    .font(.headline)
+                                Text(!remoteURL.isEmpty ? remoteURL : localURL)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
-                            Text("Test Connection")
                             Spacer()
-                            if let probeStatus {
-                                Text(probeStatus)
-                                    .font(.caption)
-                                    .foregroundStyle(probeStatus.hasPrefix("Connected") ? UnslothTheme.emerald : .orange)
+                            Button("Edit Server") {
+                                withAnimation { showServerEndpoints = true }
                             }
+                            .font(.caption.weight(.semibold))
                         }
                     }
-                    .disabled(remoteURL.trimmingCharacters(in: .whitespaces).isEmpty && localURL.trimmingCharacters(in: .whitespaces).isEmpty)
+                } else {
+                    Section("Server Endpoints") {
+                        TextField("Server Name", text: $profileName)
+                        TextField("Remote Proxy or Tailscale URL", text: $remoteURL)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        TextField("Optional Local LAN URL (auto-used on Wi-Fi)", text: $localURL)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        if !localURL.isEmpty {
+                            Toggle("Prefer Local LAN on Home Wi-Fi", isOn: $preferLocalOnWiFi)
+                        }
+
+                        Button {
+                            Task { await probeServer() }
+                        } label: {
+                            HStack {
+                                if isProbing {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Image(systemName: "antenna.radiowaves.left.and.right")
+                                }
+                                Text("Test Connection")
+                                Spacer()
+                                if let probeStatus {
+                                    Text(probeStatus)
+                                        .font(.caption)
+                                        .foregroundStyle(probeStatus.hasPrefix("Connected") ? UnslothTheme.emerald : .orange)
+                                }
+                            }
+                        }
+                        .disabled(remoteURL.trimmingCharacters(in: .whitespaces).isEmpty && localURL.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
                 }
 
                 Section("Unsloth Studio Authentication") {
@@ -104,6 +130,7 @@ struct ServerSetupView: View {
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                         SecureField("Password", text: $password)
+                        Toggle("Remember Password in Keychain", isOn: $rememberPassword)
                     case .apiKey:
                         SecureField("sk-unsloth-...", text: $apiKey)
                             .textInputAutocapitalization(.never)
@@ -197,7 +224,7 @@ struct ServerSetupView: View {
                             if isSigningIn {
                                 ProgressView().tint(.white)
                             } else {
-                                Text("Connect Seamlessly")
+                                Text(isReturningSignIn ? "Sign In" : "Connect Seamlessly")
                                     .fontWeight(.semibold)
                             }
                             Spacer()
@@ -208,8 +235,9 @@ struct ServerSetupView: View {
                     .disabled(isSigningIn || (remoteURL.isEmpty && localURL.isEmpty))
                 }
             }
-            .navigationTitle(editingProfile == nil ? "Server Setup" : "Edit Server")
+            .navigationTitle(editingProfile != nil ? "Edit Server" : (isReturningSignIn ? "Sign In" : "Server Setup"))
             .navigationBarTitleDisplayMode(.inline)
+            .dismissableKeyboard()
             .toolbar {
                 if let onDismiss {
                     ToolbarItem(placement: .cancellationAction) {
@@ -247,6 +275,13 @@ struct ServerSetupView: View {
         }
         if let savedKey = KeychainStore.shared.readString(forKey: existing.apiKeyKey) {
             apiKey = savedKey
+        }
+        if let savedPassword = KeychainStore.shared.readString(forKey: existing.passwordKey) {
+            password = savedPassword
+            rememberPassword = true
+        }
+        if isReturningSignIn && (!existing.remoteURL.isEmpty || !existing.localURL.isEmpty) {
+            showServerEndpoints = false
         }
     }
 
@@ -314,6 +349,7 @@ struct ServerSetupView: View {
                 profile: draft,
                 username: username,
                 password: password,
+                rememberPassword: rememberPassword,
                 apiKey: apiKey,
                 proxyHeaders: proxyHeaders.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
             )

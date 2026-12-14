@@ -1,6 +1,84 @@
 import Foundation
 import Security
 
+/// Thread-safe ring buffer for API diagnostics (printed to Xcode Console and viewable/shareable in-app).
+final class APIDebugLogger: @unchecked Sendable {
+    static let shared = APIDebugLogger()
+
+    enum Level: String, Sendable {
+        case info = "INFO"
+        case stream = "SSE"
+        case error = "ERROR"
+    }
+
+    struct Entry: Identifiable, Sendable {
+        let id = UUID()
+        let timestamp: Date
+        let timestampString: String
+        let level: Level
+        let category: String
+        let summary: String
+        let detail: String?
+
+        var formattedLine: String {
+            if let detail, !detail.isEmpty {
+                return "[\(timestampString)] [\(level.rawValue)] [\(category)] \(summary)\n\(detail)"
+            }
+            return "[\(timestampString)] [\(level.rawValue)] [\(category)] \(summary)"
+        }
+    }
+
+    private let lock = NSLock()
+    private var entries: [Entry] = []
+    private let maxEntries = 200
+    private let formatter: DateFormatter = {
+        let df = DateFormatter()
+        df.dateFormat = "HH:mm:ss.SSS"
+        return df
+    }()
+
+    func log(
+        _ summary: String,
+        detail: String? = nil,
+        level: Level = .info,
+        category: String = "API"
+    ) {
+        let now = Date()
+        lock.lock()
+        let ts = formatter.string(from: now)
+        let entry = Entry(
+            timestamp: now,
+            timestampString: ts,
+            level: level,
+            category: category,
+            summary: summary,
+            detail: detail
+        )
+        entries.append(entry)
+        if entries.count > maxEntries {
+            entries.removeFirst(entries.count - maxEntries)
+        }
+        lock.unlock()
+        print("[UnslothAPI] \(entry.formattedLine)")
+    }
+
+    func snapshot() -> [Entry] {
+        lock.lock()
+        defer { lock.unlock() }
+        return entries
+    }
+
+    func formattedDump() -> String {
+        snapshot().map(\.formattedLine).joined(separator: "\n---\n")
+    }
+
+    func clear() {
+        lock.lock()
+        entries.removeAll()
+        lock.unlock()
+    }
+}
+
 /// Custom URLSessionDelegate supporting optional homelab self-signed TLS and mTLS PKCS#12 client certificates.
 final class ProxyTLSDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate, @unchecked Sendable {
     let allowSelfSigned: Bool
@@ -251,7 +329,13 @@ final class APIClient: @unchecked Sendable {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
-            let preview = String(data: data.prefix(400), encoding: .utf8) ?? "<binary>"
+            let preview = String(data: data.prefix(2000), encoding: .utf8) ?? "<binary>"
+            APIDebugLogger.shared.log(
+                "Decode failed for \(method) \(path) -> \(T.self)",
+                detail: "Error: \(error)\nPayload: \(preview)",
+                level: .error,
+                category: "DECODE"
+            )
             throw APIError.decodingError("\(error.localizedDescription) — payload: \(preview)")
         }
     }
@@ -296,16 +380,32 @@ final class APIClient: @unchecked Sendable {
             timeout: timeout
         )
 
+        let startedAt = Date()
+        let isSensitive = path.contains("/api/auth/")
+        let isNoisyPoll = path == "/api/system/live"
+            || path == "/api/health"
+            || path.contains("/generate-progress")
+            || path.contains("/load-progress")
+
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await currentSession.data(for: req)
         } catch {
+            let ms = Int(Date().timeIntervalSince(startedAt) * 1000)
+            APIDebugLogger.shared.log(
+                "\(method) \(path) failed (\(ms) ms)",
+                detail: error.localizedDescription,
+                level: .error,
+                category: "NETWORK"
+            )
             throw APIError.networkError(error.localizedDescription)
         }
 
         guard let http = response as? HTTPURLResponse else {
             throw APIError.networkError("Invalid server response")
         }
+
+        let ms = Int(Date().timeIntervalSince(startedAt) * 1000)
 
         if http.statusCode == 401, includeAuth, allowRetryOn401, currentProfile.authMode == .sessionJWT {
             if (try? await refreshJWTToken()) != nil {
@@ -327,14 +427,48 @@ final class APIClient: @unchecked Sendable {
 
         guard (200..<300).contains(http.statusCode) else {
             let message = extractErrorMessage(from: data)
+            let rawPreview = isSensitive ? "<redacted>" : (String(data: data.prefix(2000), encoding: .utf8) ?? "<binary>")
+            APIDebugLogger.shared.log(
+                "HTTP \(http.statusCode) \(method) \(path) (\(ms) ms)",
+                detail: rawPreview,
+                level: .error,
+                category: "HTTP"
+            )
             if http.statusCode == 401 {
                 throw APIError.unauthorized(message)
             }
             throw APIError.httpError(http.statusCode, message)
         }
 
+        if !isNoisyPoll {
+            let detail: String?
+            if isSensitive {
+                detail = "<auth payload redacted>"
+            } else if data.count > 0, let text = String(data: data.prefix(1600), encoding: .utf8) {
+                detail = text
+            } else {
+                detail = "\(data.count) bytes"
+            }
+            APIDebugLogger.shared.log(
+                "HTTP \(http.statusCode) \(method) \(path) (\(ms) ms)",
+                detail: detail,
+                level: .info,
+                category: "HTTP"
+            )
+        }
+
         // Unsloth Studio pads some long-running responses (/load, /unload) with leading spaces
-        // (`_tunnel_safe_json`) to beat proxy timeouts. JSONDecoder ignores leading whitespace automatically.
+        // (`_tunnel_safe_json`) and may return HTTP 200 with a `_deferred_error` object on failure.
+        if let deferred = extractDeferredError(from: data) {
+            APIDebugLogger.shared.log(
+                "DEFERRED HTTP \(deferred.code) \(method) \(path) (\(ms) ms)",
+                detail: deferred.message,
+                level: .error,
+                category: "HTTP"
+            )
+            throw APIError.httpError(deferred.code, deferred.message)
+        }
+
         return data
     }
 
@@ -380,7 +514,8 @@ final class APIClient: @unchecked Sendable {
         path: String,
         method: String = "POST",
         queryItems: [URLQueryItem] = [],
-        body: (any Encodable)? = nil
+        body: (any Encodable)? = nil,
+        extraHeaders: [String: String] = [:]
     ) async throws -> AsyncThrowingStream<SSEEvent, Error> {
         let encodedBody: Data? = try body.map { try JSONEncoder().encode(AnyEncodable($0)) }
         var req = try buildRequest(
@@ -394,11 +529,32 @@ final class APIClient: @unchecked Sendable {
         )
         req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        for (name, value) in extraHeaders {
+            req.setValue(value, forHTTPHeaderField: name)
+        }
+
+        let reqPreview: String? = path.contains("/api/auth/") ? nil : encodedBody.flatMap {
+            String(data: $0.prefix(1800), encoding: .utf8)
+        }
+        APIDebugLogger.shared.log(
+            "SSE Request \(method) \(path)",
+            detail: reqPreview,
+            level: .stream,
+            category: "SSE"
+        )
 
         let (bytes, response) = try await currentSession.bytes(for: req)
         guard let http = response as? HTTPURLResponse else {
+            APIDebugLogger.shared.log("Invalid streaming response for \(method) \(path)", level: .error, category: "SSE")
             throw APIError.networkError("Invalid streaming response")
         }
+        let ct = http.value(forHTTPHeaderField: "Content-Type") ?? "none"
+        APIDebugLogger.shared.log(
+            "SSE Response HTTP \(http.statusCode) \(method) \(path)",
+            detail: "Content-Type: \(ct)",
+            level: (200..<300).contains(http.statusCode) ? .stream : .error,
+            category: "SSE"
+        )
 
         if http.statusCode == 401, currentProfile.authMode == .sessionJWT {
             if (try? await refreshJWTToken()) != nil {
@@ -412,6 +568,10 @@ final class APIClient: @unchecked Sendable {
                     timeout: 600
                 )
                 retryReq.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+                retryReq.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+                for (name, value) in extraHeaders {
+                    retryReq.setValue(value, forHTTPHeaderField: name)
+                }
                 let (retryBytes, retryResp) = try await currentSession.bytes(for: retryReq)
                 guard let retryHTTP = retryResp as? HTTPURLResponse, (200..<300).contains(retryHTTP.statusCode) else {
                     throw APIError.unauthorized("Session expired during stream")
@@ -428,6 +588,13 @@ final class APIClient: @unchecked Sendable {
                 collected.append(byte)
                 if collected.count > 4096 { break }
             }
+            let rawPreview = String(data: collected.prefix(2000), encoding: .utf8) ?? "<binary>"
+            APIDebugLogger.shared.log(
+                "SSE HTTP \(http.statusCode) \(method) \(path)",
+                detail: rawPreview,
+                level: .error,
+                category: "SSE"
+            )
             throw APIError.httpError(http.statusCode, extractErrorMessage(from: collected))
         }
 
@@ -447,35 +614,88 @@ final class APIClient: @unchecked Sendable {
     func refreshJWTToken() async throws -> String {
         let prof = currentProfile
         return try await refreshCoordinator.refresh { [self] in
-            guard let refreshToken = KeychainStore.shared.readString(forKey: prof.refreshTokenKey),
-                  !refreshToken.isEmpty else {
-                throw APIError.unauthorized("Missing refresh token")
+            // 1. Try standard /api/auth/refresh first if we have a refresh token
+            if let refreshToken = KeychainStore.shared.readString(forKey: prof.refreshTokenKey),
+               !refreshToken.isEmpty {
+                let payload = RefreshTokenRequest(refresh_token: refreshToken)
+                if let encoded = try? JSONEncoder().encode(payload),
+                   let req = try? self.buildRequest(
+                       path: "/api/auth/refresh",
+                       method: "POST",
+                       body: encoded,
+                       includeAuth: false,
+                       timeout: 20
+                   ),
+                   let (data, response) = try? await self.currentSession.data(for: req),
+                   let http = response as? HTTPURLResponse,
+                   (200..<300).contains(http.statusCode),
+                   let token = try? JSONDecoder().decode(TokenResponse.self, from: data) {
+                    try KeychainStore.shared.save(token.access_token, forKey: prof.accessTokenKey)
+                    try KeychainStore.shared.save(token.refresh_token, forKey: prof.refreshTokenKey)
+                    APIDebugLogger.shared.log("JWT refreshed via /api/auth/refresh", category: "AUTH")
+                    return token.access_token
+                }
             }
-            let payload = RefreshTokenRequest(refresh_token: refreshToken)
-            let encoded = try JSONEncoder().encode(payload)
-            let req = try self.buildRequest(
-                path: "/api/auth/refresh",
-                method: "POST",
-                body: encoded,
-                includeAuth: false,
-                timeout: 20
-            )
-            let (data, response) = try await self.currentSession.data(for: req)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                throw APIError.unauthorized("Refresh token expired")
+
+            // 2. Fallback: silently re-authenticate using Keychain-saved password if available
+            if !prof.username.isEmpty,
+               let savedPassword = KeychainStore.shared.readString(forKey: prof.passwordKey),
+               !savedPassword.isEmpty {
+                let loginPayload = AuthLoginRequest(username: prof.username, password: savedPassword)
+                let encoded = try JSONEncoder().encode(loginPayload)
+                let req = try self.buildRequest(
+                    path: "/api/auth/login",
+                    method: "POST",
+                    body: encoded,
+                    includeAuth: false,
+                    timeout: 20
+                )
+                let (data, response) = try await self.currentSession.data(for: req)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                    APIDebugLogger.shared.log("Silent re-login failed", level: .error, category: "AUTH")
+                    throw APIError.unauthorized("Saved credentials were rejected. Please sign in again.")
+                }
+                let token = try JSONDecoder().decode(TokenResponse.self, from: data)
+                try KeychainStore.shared.save(token.access_token, forKey: prof.accessTokenKey)
+                try KeychainStore.shared.save(token.refresh_token, forKey: prof.refreshTokenKey)
+                APIDebugLogger.shared.log("JWT re-authenticated silently via Keychain credentials", category: "AUTH")
+                return token.access_token
             }
-            let token = try JSONDecoder().decode(TokenResponse.self, from: data)
-            try KeychainStore.shared.save(token.access_token, forKey: prof.accessTokenKey)
-            try KeychainStore.shared.save(token.refresh_token, forKey: prof.refreshTokenKey)
-            return token.access_token
+
+            throw APIError.unauthorized("Session expired. Please sign in again.")
         }
+    }
+
+    private func extractDeferredError(from data: Data) -> (code: Int, message: String)? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let deferred = json["_deferred_error"] as? [String: Any] else {
+            return nil
+        }
+        let code = (deferred["status_code"] as? Int) ?? 500
+        if let detail = deferred["detail"] as? String {
+            return (code, detail)
+        }
+        if let detailObj = deferred["detail"] as? [String: Any] {
+            if let message = detailObj["message"] as? String { return (code, message) }
+            if let nested = detailObj["error"] as? [String: Any],
+               let message = nested["message"] as? String { return (code, message) }
+        }
+        if let message = deferred["message"] as? String {
+            return (code, message)
+        }
+        return (code, "Server returned deferred error (\(code))")
     }
 
     private func extractErrorMessage(from data: Data) -> String {
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             if let detail = json["detail"] as? String { return detail }
-            if let detailObj = json["detail"] as? [String: Any],
-               let message = detailObj["message"] as? String { return message }
+            if let detailObj = json["detail"] as? [String: Any] {
+                if let message = detailObj["message"] as? String { return message }
+                if let nestedErr = detailObj["error"] as? [String: Any],
+                   let message = nestedErr["message"] as? String { return message }
+            }
+            if let errObj = json["error"] as? [String: Any],
+               let message = errObj["message"] as? String { return message }
             if let error = json["error"] as? String { return error }
             if let msg = json["message"] as? String { return msg }
         }

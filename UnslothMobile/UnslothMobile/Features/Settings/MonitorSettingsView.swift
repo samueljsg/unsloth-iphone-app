@@ -18,6 +18,7 @@ struct MonitorSettingsView: View {
     @State private var showHFTokenSheet = false
     @State private var hfTokenInput = ""
     @State private var livePollTask: Task<Void, Never>?
+    @State private var liveEndpointSupported: Bool = true
 
     var body: some View {
         NavigationStack {
@@ -51,6 +52,12 @@ struct MonitorSettingsView: View {
                         } label: {
                             Label("Reverse Proxy & Route Diagnostics", systemImage: "waveform.path.ecg")
                         }
+
+                        NavigationLink {
+                            DebugConsoleView(appState: appState)
+                        } label: {
+                            Label("Debug Console & API Inspector", systemImage: "ladybug.fill")
+                        }
                     }
 
                     if appState.profiles.count > 1 {
@@ -77,8 +84,9 @@ struct MonitorSettingsView: View {
                 // Live GPU & System Telemetry
                 Section("Server Hardware Telemetry") {
                     if let sys = appState.systemInfo {
-                        if let gpus = sys.gpus, !gpus.isEmpty {
-                            ForEach(gpus) { gpu in
+                        let resolvedGPUs = sys.resolvedGPUs
+                        if !resolvedGPUs.isEmpty {
+                            ForEach(resolvedGPUs) { gpu in
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack {
                                         Text(gpu.name ?? "GPU \(gpu.id)")
@@ -95,7 +103,7 @@ struct MonitorSettingsView: View {
                                     HStack {
                                         Text(String(format: "VRAM %.1f / %.1f GB", gpu.usedGB, gpu.totalGB))
                                         Spacer()
-                                        if let util = gpu.utilization_percent {
+                                        if let util = gpu.resolvedUtilization {
                                             Text("Util \(Int(util))%")
                                         }
                                         if let pwr = gpu.power_draw_w {
@@ -119,11 +127,14 @@ struct MonitorSettingsView: View {
                             }
                         }
 
-                        if let cpu = sys.cpu_percent {
+                        if let cpu = sys.resolvedCPUPercent {
                             LabeledContent("CPU Usage", value: String(format: "%.1f%%", cpu))
                         }
-                        if let ramUsed = sys.ram_used_gb, let ramTotal = sys.ram_total_gb {
+                        if let ramUsed = sys.resolvedRAMUsedGB, let ramTotal = sys.resolvedRAMTotalGB {
                             LabeledContent("System RAM", value: String(format: "%.1f / %.1f GB", ramUsed, ramTotal))
+                        }
+                        if let backend = sys.resolvedBackend {
+                            LabeledContent("Backend", value: backend.uppercased())
                         }
                         if let temp = liveStats?.cpu?.temperature_c {
                             LabeledContent("CPU Temp", value: String(format: "%.0f°C", temp))
@@ -222,7 +233,7 @@ struct MonitorSettingsView: View {
                 Section("iPhone Security & Session") {
                     Toggle("Require Face ID / Passcode", isOn: $appState.requireBiometricLock)
 
-                    if let identity = appState.currentUserIdentity?.username {
+                    if let identity = appState.currentUserIdentity?.username ?? appState.activeProfile?.username, !identity.isEmpty {
                         LabeledContent("Signed in as", value: identity)
                     }
 
@@ -234,6 +245,7 @@ struct MonitorSettingsView: View {
                 }
             }
             .navigationTitle("Server")
+            .dismissableKeyboard()
             .refreshable { await refreshAll() }
             .task {
                 await refreshAll()
@@ -330,12 +342,18 @@ struct MonitorSettingsView: View {
 
     private func startLivePolling() {
         livePollTask?.cancel()
+        guard liveEndpointSupported else { return }
         livePollTask = Task {
-            while !Task.isCancelled {
+            while !Task.isCancelled && liveEndpointSupported {
                 try? await Task.sleep(for: .seconds(3))
                 guard !Task.isCancelled, let client = appState.apiClient else { continue }
-                if let live = try? await client.request(SystemLiveResponse.self, path: "/api/system/live") {
-                    liveStats = live
+                do {
+                    liveStats = try await client.request(SystemLiveResponse.self, path: "/api/system/live")
+                } catch APIError.httpError(404, _) {
+                    liveEndpointSupported = false
+                    break
+                } catch {
+                    // Ignore transient polling errors
                 }
             }
         }
@@ -344,13 +362,20 @@ struct MonitorSettingsView: View {
     private func refreshAll() async {
         guard let client = appState.apiClient else { return }
         await appState.refreshGlobalStatus()
-        async let liveTask: SystemLiveResponse? = try? client.request(SystemLiveResponse.self, path: "/api/system/live")
+        if liveEndpointSupported {
+            do {
+                liveStats = try await client.request(SystemLiveResponse.self, path: "/api/system/live")
+            } catch APIError.httpError(404, _) {
+                liveEndpointSupported = false
+            } catch {
+                // Ignore transient errors
+            }
+        }
         async let keysTask: ApiKeyListResponse? = try? client.request(ApiKeyListResponse.self, path: "/api/auth/api-keys")
         async let hfTask: HFTokenStatusResponse? = try? client.request(HFTokenStatusResponse.self, path: "/api/settings/hugging-face-token")
         async let cacheTask: CachesListResponse? = try? client.request(CachesListResponse.self, path: "/api/settings/caches")
 
-        let (live, keys, hf, c) = await (liveTask, keysTask, hfTask, cacheTask)
-        if let live { liveStats = live }
+        let (keys, hf, c) = await (keysTask, hfTask, cacheTask)
         if let keys { apiKeys = keys.allKeys }
         if let hf { hfTokenStatus = hf }
         if let c { caches = c.caches ?? [] }

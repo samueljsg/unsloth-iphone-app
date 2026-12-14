@@ -164,6 +164,7 @@ struct ChatCompletionRequestPayload: Encodable, Sendable {
     let mcp_enabled: Bool?
     let deep_research_armed: Bool?
     let confirm_tool_calls: Bool?
+    let permission_mode: String?
     let image_base64: String?
     let audio_base64: String?
     let thread_id: String?

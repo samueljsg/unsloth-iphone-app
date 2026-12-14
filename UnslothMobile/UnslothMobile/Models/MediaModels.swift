@@ -2,16 +2,60 @@ import Foundation
 
 // MARK: - Images (/api/inference/images/*)
 
+struct ImageStatusResponse: Codable, Sendable {
+    let loaded: Bool?
+    let model: String?
+    let active_model: String?
+    let repo_id: String?
+    let display_repo_id: String?
+    let model_path: String?
+    let engine: String?
+    let status: String?
+    let generating: Bool?
+    let progress: Double?
+
+    var resolvedModelName: String? {
+        display_repo_id ?? repo_id ?? active_model ?? model ?? model_path
+    }
+}
+
+struct ImageLoadRequest: Encodable, Sendable {
+    let model_path: String
+    var engine: String? = "diffusers"
+}
+
 struct ImageGenerateRequest: Encodable, Sendable {
     let prompt: String
     var negative_prompt: String? = nil
     var width: Int = 1024
     var height: Int = 1024
-    var num_inference_steps: Int = 20
-    var guidance_scale: Double = 3.5
+    var steps: Int = 20
+    var guidance: Double = 3.5
+    var live_preview: Bool = true
     var seed: Int? = nil
-    var num_images: Int = 1
+    var batch_size: Int = 1
     var model: String? = nil
+}
+
+struct DiffusionGenerateProgressResponse: Codable, Sendable {
+    let active: Bool?
+    let step: Int?
+    let total_steps: Int?
+    let fraction: Double?
+    let eta_seconds: Double?
+    let phase: String?
+    let preview: String?
+    let preview_seq: Int?
+    let message: String?
+
+    var decodedPreviewData: Data? {
+        guard let preview, !preview.isEmpty else { return nil }
+        if let comma = preview.firstIndex(of: ",") {
+            let b64 = String(preview[preview.index(after: comma)...])
+            return Data(base64Encoded: b64)
+        }
+        return Data(base64Encoded: preview)
+    }
 }
 
 struct GeneratedImageItem: Codable, Identifiable, Hashable, Sendable {
@@ -22,7 +66,7 @@ struct GeneratedImageItem: Codable, Identifiable, Hashable, Sendable {
     let width: Int?
     let height: Int?
     let seed: Int?
-    let created_at: String?
+    let created_at: JSONValue?
     let filename: String?
 }
 
@@ -48,9 +92,22 @@ struct ImageGenerateResponse: Codable, Sendable {
 struct VideoStatusResponse: Codable, Sendable {
     let loaded: Bool?
     let active_model: String?
+    let repo_id: String?
+    let display_repo_id: String?
+    let family: String?
+    let engine: String?
+    let resident_mib: Int?
     let generating: Bool?
     let progress: Double?
     let status: String?
+
+    var resolvedModelName: String? {
+        display_repo_id ?? repo_id ?? active_model
+    }
+}
+
+struct VideoLoadRequest: Encodable, Sendable {
+    let model_path: String
 }
 
 struct VideoGenerateRequest: Encodable, Sendable {
@@ -60,9 +117,37 @@ struct VideoGenerateRequest: Encodable, Sendable {
     var height: Int = 480
     var num_frames: Int = 49
     var fps: Int = 16
-    var num_inference_steps: Int = 25
-    var guidance_scale: Double = 5.0
+    var steps: Int = 25
+    var guidance: Double = 5.0
+    var live_preview: Bool = true
     var seed: Int? = nil
+}
+
+struct VideoGenerateProgressResponse: Codable, Sendable {
+    let active: Bool?
+    let phase: String?
+    let step: Int?
+    let total: Int?
+    let total_steps: Int?
+    let fraction: Double?
+    let eta_seconds: Double?
+    let preview: String?
+    let preview_seq: Int?
+    let error: String?
+    let video_id: String?
+
+    var resolvedTotalSteps: Int? {
+        total_steps ?? total
+    }
+
+    var decodedPreviewData: Data? {
+        guard let preview, !preview.isEmpty else { return nil }
+        if let comma = preview.firstIndex(of: ",") {
+            let b64 = String(preview[preview.index(after: comma)...])
+            return Data(base64Encoded: b64)
+        }
+        return Data(base64Encoded: preview)
+    }
 }
 
 struct GeneratedVideoItem: Codable, Identifiable, Hashable, Sendable {
@@ -72,8 +157,13 @@ struct GeneratedVideoItem: Codable, Identifiable, Hashable, Sendable {
     let width: Int?
     let height: Int?
     let duration_seconds: Double?
+    let duration_s: Double?
     let fps: Int?
-    let created_at: String?
+    let created_at: JSONValue?
+
+    var resolvedDuration: Double? {
+        duration_seconds ?? duration_s
+    }
 }
 
 struct VideoGalleryResponse: Codable, Sendable {
@@ -99,7 +189,7 @@ struct AudioVoiceItem: Codable, Identifiable, Hashable, Sendable {
     let name: String
     let language: String?
     let is_builtin: Bool?
-    let created_at: String?
+    let created_at: JSONValue?
 }
 
 struct AudioVoicesResponse: Codable, Sendable {
@@ -113,7 +203,7 @@ struct AudioGalleryItem: Codable, Identifiable, Hashable, Sendable {
     let voice: String?
     let model: String?
     let duration_seconds: Double?
-    let created_at: String?
+    let created_at: JSONValue?
 }
 
 struct AudioGalleryResponse: Codable, Sendable {
@@ -134,10 +224,81 @@ struct AudioSpeakRequest: Encodable, Sendable {
     let stream: Bool
 }
 
+struct AudioRunRequest: Encodable, Sendable {
+    let workflow: String
+    var model: String? = nil
+    var text: String? = nil
+    var instructions: String? = nil
+    var mode: String? = nil
+    var lyrics: String? = nil
+    var instrumental: Bool = false
+    var duration_s: Double? = nil
+    var variations: Int = 1
+    var cancel_id: String? = nil
+}
+
+struct AudioRunClip: Codable, Sendable {
+    let id: String?
+    let audio_id: String?
+    let url: String?
+    let duration_s: Double?
+
+    var resolvedID: String? { id ?? audio_id }
+}
+
+struct AudioRunInlineAudio: Codable, Sendable {
+    let base64: String?
+    let data: String?
+    let mime_type: String?
+}
+
+struct AudioRunResponse: Codable, Sendable {
+    let clips: [AudioRunClip]?
+    let group_id: String?
+    let model: String?
+    let audio: AudioRunInlineAudio?
+    let warnings: [String]?
+}
+
+struct AudioCancelRequest: Encodable, Sendable {
+    let cancel_id: String
+}
+
 struct TranscriptionResponse: Codable, Sendable {
     let text: String?
     let language: String?
     let duration: Double?
+}
+
+struct AudioCatalogModel: Codable, Identifiable, Hashable, Sendable {
+    var id: String { repo_id }
+    let repo_id: String
+    let display_name: String?
+    let task: String?
+    let family: String?
+    let downloaded: Bool?
+}
+
+struct AudioCatalogResponse: Codable, Sendable {
+    let models: [AudioCatalogModel]?
+}
+
+struct SttLoadRequest: Encodable, Sendable {
+    let model: String
+}
+
+struct SttStatusResponse: Codable, Sendable {
+    let loaded: Bool?
+    let model: String?
+    let active_model: String?
+    let repo_id: String?
+    let engine: String?
+    let device: String?
+    let available: Bool?
+
+    var resolvedModelName: String? {
+        active_model ?? model ?? repo_id
+    }
 }
 
 // MARK: - Characters & Personas (/api/characters/*)
@@ -150,7 +311,7 @@ struct CharacterItem: Codable, Identifiable, Hashable, Sendable {
     var system_prompt: String?
     var first_message: String?
     var tags: [String]?
-    var created_at: String?
+    var created_at: JSONValue?
 }
 
 struct CharacterListResponse: Codable, Sendable {
@@ -188,7 +349,7 @@ struct LibraryItem: Codable, Identifiable, Hashable, Sendable {
     let title: String?
     let filename: String?
     let favorite: Bool?
-    let created_at: String?
+    let created_at: JSONValue?
 }
 
 struct LibraryListResponse: Codable, Sendable {

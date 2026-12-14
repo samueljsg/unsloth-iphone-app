@@ -19,20 +19,54 @@ struct InferenceStatusResponse: Codable, Sendable {
     let context_length: Int?
     let engine: String?
     let is_vision: Bool?
+    let is_diffusion: Bool?
+    let is_audio: Bool?
+    let reasoning_effort_levels: [String]?
+    let reasoning_effort_default: String?
 }
 
 struct LoadedModelEntry: Codable, Identifiable, Hashable, Sendable {
-    var id: String { model_id ?? name ?? UUID().uuidString }
+    let raw_id: String?
     let model_id: String?
     let name: String?
     let engine: String?
+    let owned_by: String?
     let context_length: Int?
+    let max_context_length: Int?
     let resident_mib: Int?
     let gguf_variant: String?
+    let quant: String?
     let is_vision: Bool?
+    let loaded: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case raw_id = "id"
+        case model_id, name, engine, owned_by, context_length, max_context_length
+        case resident_mib, gguf_variant, quant, is_vision, loaded
+    }
+
+    var resolvedModelID: String? {
+        model_id ?? raw_id ?? name
+    }
+
+    var id: String {
+        resolvedModelID ?? UUID().uuidString
+    }
+
+    var resolvedQuant: String? {
+        if let q = gguf_variant, !q.isEmpty { return q }
+        if let q = quant, !q.isEmpty {
+            // Show concise last path component if quant is a repo/folder path
+            if let last = q.split(separator: "/").last {
+                return String(last)
+            }
+            return q
+        }
+        return nil
+    }
 
     var displayName: String {
-        name ?? model_id ?? "Unknown Model"
+        name ?? model_id ?? raw_id ?? "Unknown Model"
     }
 }
 
@@ -196,4 +230,90 @@ struct LlamaUpdateStatus: Codable, Sendable {
     let latest_version: String?
     let update_available: Bool?
     let backend: String?
+}
+
+// MARK: - Hugging Face Hub Search & Downloads (/api/hub/*)
+
+enum HubModelCategory: String, CaseIterable, Identifiable, Sendable {
+    case all = "All"
+    case llm = "Chat / LLM"
+    case images = "Images"
+    case video = "Video"
+    case audio = "Audio / Music"
+    case stt = "Speech-to-Text"
+
+    var id: String { rawValue }
+
+    var hfPipelineTag: String? {
+        switch self {
+        case .all: return nil
+        case .llm: return "text-generation"
+        case .images: return "text-to-image"
+        case .video: return "text-to-video"
+        case .audio: return "text-to-audio"
+        case .stt: return "automatic-speech-recognition"
+        }
+    }
+}
+
+struct HFHubModelResult: Codable, Identifiable, Hashable, Sendable {
+    let raw_id: String?
+    let modelId: String?
+    let repo_id: String?
+    let pipeline_tag: String?
+    let downloads: Int?
+    let likes: Int?
+    let tags: [String]?
+    let gated: JSONValue?
+    let lastModified: String?
+
+    enum CodingKeys: String, CodingKey {
+        case raw_id = "id"
+        case modelId, repo_id, pipeline_tag, downloads, likes, tags, gated, lastModified
+    }
+
+    var resolvedRepoID: String {
+        repo_id ?? raw_id ?? modelId ?? ""
+    }
+
+    var id: String {
+        resolvedRepoID.isEmpty ? UUID().uuidString : resolvedRepoID
+    }
+
+    var isGGUF: Bool {
+        resolvedRepoID.lowercased().contains("gguf")
+            || (tags?.contains(where: { $0.lowercased() == "gguf" }) == true)
+    }
+
+    var formattedDownloads: String {
+        Self.compactNumber(downloads)
+    }
+
+    var formattedLikes: String {
+        Self.compactNumber(likes)
+    }
+
+    private static func compactNumber(_ n: Int?) -> String {
+        guard let n else { return "" }
+        if n >= 1_000_000 { return String(format: "%.1fM", Double(n) / 1_000_000) }
+        if n >= 1_000 { return String(format: "%.1fK", Double(n) / 1_000) }
+        return "\(n)"
+    }
+}
+
+struct HubDownloadModelRequest: Encodable, Sendable {
+    let repo_id: String
+    var gguf_variant: String? = nil
+    var transport_mode: String? = "auto"
+}
+
+struct ActiveDownloadItem: Codable, Identifiable, Sendable {
+    var id: String { "\(repo_id ?? "dl")-\(variant ?? "default")" }
+    let repo_id: String?
+    let variant: String?
+    let state: String
+}
+
+struct ActiveDownloadsListResponse: Codable, Sendable {
+    let downloads: [ActiveDownloadItem]
 }
